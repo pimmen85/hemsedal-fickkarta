@@ -39,7 +39,7 @@ const kf=s=>{const m=/(?:k=)?([A-Za-z0-9_-]{43})\b/.exec(s||'');return m?m[1]:nu
 const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
 async function unlock(k){
   const key=await crypto.subtle.importKey('raw',b64u(k),'AES-GCM',false,['decrypt']);
-  const buf=new Uint8Array(await (await fetch('app.enc')).arrayBuffer());
+  const buf=new Uint8Array(await (await fetch('app.enc',{cache:'no-cache'})).arrayBuffer());
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   try{localStorage.setItem('hk',k)}catch(e){}
   const html=new TextDecoder().decode(pt);
