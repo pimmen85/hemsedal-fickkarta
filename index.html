@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2f5c">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hemsedal">
+<title>Hemsedal</title>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(180deg,#0f2f5c,#1b4f8f);color:#fff;font:16px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
+.box{max-width:360px;width:100%;text-align:center}
+img{width:96px;height:96px;border-radius:22px}
+h1{font-size:26px;margin:14px 0 4px}
+p{color:#cfe0f5;margin:0 0 16px;font-size:15px}
+input{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:0;padding:0 14px;font-size:16px}
+button{margin-top:10px;width:100%;min-height:48px;border:0;border-radius:12px;background:#f08a00;color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}
+#msg{color:#ffd2a0;min-height:22px;margin-top:10px;font-size:14px}
+#box{visibility:hidden}
+</style>
+</head>
+<body>
+<div class="box" id="box">
+<img src="icon-192.png" alt="">
+<h1>Låst</h1>
+<p>Öppna din privata länk, eller klistra in den här.</p>
+<form id="f"><input id="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Privat länk eller nyckel" aria-label="Privat länk eller nyckel"><button>Lås upp</button></form>
+<div id="msg"></div>
+</div>
+<script>
+{
+const box=document.getElementById('box'),msg=document.getElementById('msg');
+const kf=s=>{const m=/(?:k=)?([A-Za-z0-9_-]{43})\b/.exec(s||'');return m?m[1]:null};
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function unlock(k){
+  const key=await crypto.subtle.importKey('raw',b64u(k),'AES-GCM',false,['decrypt']);
+  const buf=new Uint8Array(await (await fetch('app.enc')).arrayBuffer());
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+  try{localStorage.setItem('hk',k)}catch(e){}
+  const html=new TextDecoder().decode(pt);
+  document.open();document.write(html);document.close();
+}
+async function tryKey(k,quiet){
+  if(!k){if(!quiet)msg.textContent='Det där ser inte ut som en nyckel.';return false}
+  try{await unlock(k);return true}catch(e){try{localStorage.removeItem('hk')}catch(_){}if(!quiet)msg.textContent='Nyckeln stämmer inte.';return false}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();tryKey(kf(document.getElementById('k').value),false)});
+addEventListener('hashchange',()=>{const k=kf(location.hash.slice(1));if(k)tryKey(k,false)});
+(async()=>{
+  let k=kf(location.hash.slice(1));
+  if(!k){try{k=localStorage.getItem('hk')}catch(e){}}
+  if(!(k&&await tryKey(k,true)))box.style.visibility='visible';
+})();
+}
+</script>
+</body>
+</html>
